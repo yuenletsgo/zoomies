@@ -11,7 +11,7 @@ Change the speed of a GIF or a video, make it smaller, or give it a hover effect
 - Keeps or removes a video's sound
 - Compresses files with one slider, and shows the result before you save
 - Hover effects for your own site: speed up, wake up or freeze when someone hovers (or taps, on phones). Downloads as a zip: the picture, and a page that shows the effect and how to put it on a site
-- Works in the browser, on phones too. Your files are never uploaded
+- Works in the browser, on phones too. Your files are never uploaded (the live site only counts visits with Google Analytics)
 - No dependencies
 
 ## Run it locally

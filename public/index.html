@@ -22,6 +22,17 @@
   setTheme(theme);
   dark.addEventListener("change", () => setTheme(document.documentElement.style.colorScheme));
 </script>
+<script>
+  if (location.hostname === "zoomies.yuendev-s.workers.dev") {
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function () { dataLayer.push(arguments) };
+    const ref = new URLSearchParams(location.search).get("ref");
+    gtag("set", { page_location: location.origin + "/" });
+    if (ref) gtag("set", { campaign_source: ref, campaign_medium: "referral" });
+    gtag("js", new Date());
+    document.head.append(Object.assign(document.createElement("script"), { async: true, src: "https://www.googletagmanager.com/gtm.js?id=GTM-MSGKZL59" }));
+  }
+</script>
 <script type="module" src="/app.js"></script>
 </head>
 <body class="empty">
@@ -49,7 +60,10 @@
 <main>
   <section class="start">
     <div class="intro">
-      <span class="mark"><svg aria-hidden="true"><use href="#mark"/></svg></span>
+      <button type="button" class="kitty" id="kitty" aria-label="Kartoffel">
+        <i></i>
+        <span class="bubble" id="say" aria-hidden="true">Hover me!</span>
+      </button>
       <h1 aria-label="Give your GIF or video the zoomies">Give your <span id="word">GIF</span> the zoomies</h1>
       <p>Speed it up, slow it down, or make it come alive on hover.</p>
     </div>
@@ -184,6 +198,14 @@
     </form>
   </div>
 </main>
+<aside class="cookies" id="cookies" aria-label="Cookies" hidden>
+  <a class="cat" href="https://kartoffel.love/?ref=zoomies" target="_blank" rel="noopener">
+    <i></i>
+    <span class="bubble"><b>Kartoffel makes the cookies</b> Developer's cat, and the whole reason the KaLog app exists. <u>Visit KaLog ↗</u></span>
+  </a>
+  <p><b>Freshly baked <span>analytics</span> cookies 🍪</b> We use simple analytics to see how you use Zoomies so we can make it purr&#8209;fect.</p>
+  <button type="button" class="primary" id="cookiesOk">OK</button>
+</aside>
 <div class="drop-here" aria-hidden="true">Drop it</div>
 </body>
 </html>

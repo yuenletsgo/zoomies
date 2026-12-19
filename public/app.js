@@ -384,3 +384,53 @@ $("streaks").innerHTML = Array.from({ length: 16 }, (_, i) => {
   const seconds = 2 + Math.random() * 5;
   return `<i style="top:${(i + Math.random()) * 6.25}%;width:${80 + Math.random() * 240}px;animation-duration:${seconds}s;animation-delay:-${Math.random() * seconds}s"></i>`;
 }).join("");
+
+const today = new Date();
+page.toggle("xmas", today.getMonth() === 11 || (today.getMonth() === 0 && today.getDate() === 1));
+
+let seen;
+try { seen = localStorage.cookies; } catch {}
+$("cookies").hidden = !!seen;
+$("cookiesOk").addEventListener("click", () => {
+  $("cookies").hidden = true;
+  try { localStorage.cookies = "ok"; } catch {}
+});
+const cookieCat = document.querySelector(".cat");
+cookieCat.addEventListener("click", (e) => {
+  if (matchMedia("(hover: hover)").matches || cookieCat.classList.contains("hi")) return;
+  e.preventDefault();
+  cookieCat.classList.add("hi");
+});
+addEventListener("click", (e) => { if (!cookieCat.contains(e.target)) cookieCat.classList.remove("hi"); });
+
+const kitty = $("kitty");
+const LINES = {
+  slow: ["Hover me!", "Hover me, hover me!", "Psst. Over here.", "I sat on your GIF.", "Pet me. Or don't. I'll wait."],
+  fast: ["ZOOMIES!", "Faster!!", "Wheee!", "Hehehe", "Did I do that?"],
+};
+let excited = false, turn = 0, quiet;
+const kneading = () => kitty.firstElementChild.getAnimations().find((a) => a.animationName === "knead");
+function excite(on) {
+  excited = on;
+  kitty.classList.toggle("hi", on);
+  speak();
+}
+function speak() {
+  clearTimeout(quiet);
+  kneading()?.updatePlaybackRate(excited ? 4 : 0.6);
+  const lines = LINES[excited ? "fast" : "slow"];
+  $("say").textContent = lines[turn++ % lines.length];
+  kitty.classList.add("talking");
+  quiet = setTimeout(() => kitty.classList.remove("talking"), excited ? 1100 : 2200);
+}
+if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  const tick = () => { if (page.contains("empty")) speak(); setTimeout(tick, excited ? 1500 : 3800); };
+  setTimeout(tick, 1200);
+  if (matchMedia("(hover: hover)").matches) {
+    kitty.addEventListener("mouseenter", () => excite(true));
+    kitty.addEventListener("mouseleave", () => excite(false));
+  }
+  kitty.addEventListener("focus", () => excite(true));
+  kitty.addEventListener("blur", () => excite(false));
+  kitty.addEventListener("click", () => { if (!matchMedia("(hover: hover)").matches) excite(!excited); });
+} else $("say").parentElement.classList.add("talking");
