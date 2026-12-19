@@ -405,7 +405,7 @@ addEventListener("click", (e) => { if (!cookieCat.contains(e.target)) cookieCat.
 
 const kitty = $("kitty");
 const LINES = {
-  slow: ["Hover me!", "Hover me, hover me!", "Psst. Over here.", "I sat on your GIF.", "Pet me. Or don't. I'll wait."],
+  slow: ["Hover me!", "Hover me, hover me!", "Hover me. Hover over me. Hellooo?", "Hover over me already!", "Psst. Over here.", "I sat on your GIF.", "Pet me. Or don't. I'll wait."],
   fast: ["ZOOMIES!", "Faster!!", "Wheee!", "Hehehe", "Did I do that?"],
 };
 let excited = false, turn = 0, quiet;
@@ -419,12 +419,15 @@ function speak() {
   clearTimeout(quiet);
   kneading()?.updatePlaybackRate(excited ? 4 : 0.6);
   const lines = LINES[excited ? "fast" : "slow"];
-  $("say").textContent = lines[turn++ % lines.length];
+  const bubble = $("say"), phone = matchMedia("(max-width: 560px)").matches, pick = (a) => a[Math.floor(Math.random() * a.length)];
+  bubble.textContent = lines[turn++ % lines.length];
+  bubble.className = phone ? "bubble" : `bubble ${pick(["l", "r"])} ${pick(["t", "b"])}`;
+  bubble.style.setProperty("--tilt", `${(Math.random() * 12 - 6).toFixed(1)}deg`);
   kitty.classList.add("talking");
-  quiet = setTimeout(() => kitty.classList.remove("talking"), excited ? 1100 : 2200);
+  quiet = setTimeout(() => kitty.classList.remove("talking"), excited ? 1300 : 2400);
 }
 if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-  const tick = () => { if (page.contains("empty")) speak(); setTimeout(tick, excited ? 1500 : 3800); };
+  const tick = () => { if (page.contains("empty")) speak(); setTimeout(tick, excited ? 2000 : 5500 + Math.random() * 3000); };
   setTimeout(tick, 1200);
   if (matchMedia("(hover: hover)").matches) {
     kitty.addEventListener("mouseenter", () => excite(true));
