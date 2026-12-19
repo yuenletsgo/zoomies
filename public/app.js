@@ -427,7 +427,7 @@ function speak() {
   quiet = setTimeout(() => kitty.classList.remove("talking"), excited ? 1300 : 2400);
 }
 if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-  const tick = () => { if (page.contains("empty")) speak(); setTimeout(tick, excited ? 2000 : 5500 + Math.random() * 3000); };
+  const tick = () => { if (page.contains("empty")) speak(); setTimeout(tick, excited ? 2000 : 5500 + Math.random() * 1500); };
   setTimeout(tick, 1200);
   if (matchMedia("(hover: hover)").matches) {
     kitty.addEventListener("mouseenter", () => excite(true));
