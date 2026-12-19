@@ -43,18 +43,18 @@ export function readWebp(b) {
   return { width, height, frames };
 }
 
-const toBlob = (canvas) => new Promise((done) => canvas.toBlob(done, "image/webp", 0.8));
+const toBlob = (canvas, quality = 1) => new Promise((done) => canvas.toBlob(done, "image/webp", 0.8 * quality));
 let native; // Safari can't turn a canvas into WebP (it gives a PNG instead)
 const canWrite = () => (native ??= toBlob(Object.assign(document.createElement("canvas"), { width: 1, height: 1 })).then((b) => b?.type === "image/webp"));
 
-export async function webpWriter({ width, height, forever, alpha, exact, failed }) {
+export async function webpWriter({ width, height, forever, alpha, exact, quality, failed }) {
   const frames = [], canvas = document.createElement("canvas"), part = canvas.getContext("2d");
-  const vp8 = (await canWrite()) ? null : vp8Encoder(width, height, frames, failed);
+  const vp8 = (await canWrite()) ? null : vp8Encoder(width, height, frames, quality, failed);
   let before = null;
   return {
     async add(ctx, ms) {
       const { data } = ctx.getImageData(0, 0, width, height);
-      const found = changed(before, data, width, height, exact ? 0 : 5);
+      const found = changed(before, data, width, height, (exact ? 0 : 5) + Math.round((1 - quality) * 12));
       if (!found) return void (frames.at(-1).ms += ms);
       before ??= data;
       let { x, y, w, h } = found.box;
@@ -67,7 +67,7 @@ export async function webpWriter({ width, height, forever, alpha, exact, failed 
       canvas.width = w;
       canvas.height = h;
       part.drawImage(ctx.canvas, -x, -y);
-      const picture = new Uint8Array(await (await toBlob(canvas)).arrayBuffer());
+      const picture = new Uint8Array(await (await toBlob(canvas, quality)).arrayBuffer());
       frames.push({ ms, x, y, w, h, picture: [...chunks(picture, 12, picture.length)].filter((c) => /^(ALPH|VP8 |VP8L)$/.test(c.type)).map((c) => c.whole) });
     },
     async finish() {
@@ -80,13 +80,13 @@ export async function webpWriter({ width, height, forever, alpha, exact, failed 
 }
 
 /** For Safari: a WebP picture is one whole frame of VP8 video, and Safari does have a VP8 encoder. */
-function vp8Encoder(w, h, frames, failed) {
+function vp8Encoder(w, h, frames, quality, failed) {
   let done = 0, sent = 0;
   const encoder = new VideoEncoder({
     output(c) { const b = new Uint8Array(c.byteLength); c.copyTo(b); frames[done++].picture = [chunk("VP8 ", b)]; },
     error: failed,
   });
-  encoder.configure({ codec: "vp8", width: w, height: h, framerate: 25, bitrate: w * h * 25 }); // 1 bit per pixel
+  encoder.configure({ codec: "vp8", width: w, height: h, framerate: 25, bitrate: w * h * 25 * quality }); // 1 bit per pixel at full quality
   return {
     async add(data) {
       const frame = new VideoFrame(toYuv(data, w, h), { format: "I420", codedWidth: w, codedHeight: h, timestamp: sent++ * 40000 });

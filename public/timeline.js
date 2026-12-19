@@ -38,4 +38,26 @@ function thin(list, { step, min }) {
   return out.map((f, i) => ({ ...f, ms: (out[i + 1]?.at ?? end) - f.at }));
 }
 
+/**
+ * The frames for Hover mode: all equally long, because CSS steps() can't hold one frame longer than another.
+ * They go in one picture, side by side along the short side (`across`) or below each other.
+ * `both` adds the way back too, for going back and forth. `duration` is one round through the picture.
+ * WebP stops at 16383 pixels per side, and iPhones can't draw more than 16 million pixels at once.
+ */
+export function strip(source, width, height, both) {
+  const shortest = source.frames ? Math.min(...source.frames.map((f) => f.ms)) : 40;
+  const wanted = Math.max(2, Math.round(source.duration / shortest));
+  const room = Math.min(Math.floor(16383 / Math.min(width, height)), Math.floor(16e6 / (width * height)));
+  const count = Math.max(2, Math.min(wanted, both ? Math.floor(room / 2) + 1 : room));
+  let at = 0, end = source.frames?.[0].ms;
+  const frames = Array.from({ length: count }, (_, i) => {
+    const time = ((i + 0.5) * source.duration) / count;
+    if (!source.frames) return time;
+    while (time > end && at < source.frames.length - 1) end += source.frames[++at].ms;
+    return at;
+  });
+  if (both) frames.push(...frames.slice(1, -1).reverse());
+  return { frames, across: width < height, duration: (source.duration * frames.length) / count, choppy: count < wanted && source.duration / count > 125 };
+}
+
 export const length = (frames) => frames.at(-1).at + frames.at(-1).ms;

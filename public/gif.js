@@ -173,9 +173,10 @@ export function reduce(rgba, use, index, max, exact) {
   return colors;
 }
 
-/** exact: the pixels come from a GIF, so equal means equal. Videos and WebP have noise. alpha: some pixels are see-through. */
-export function gifWriter({ width, height, forever, alpha, exact }) {
+/** exact: the pixels come from a GIF, so equal means equal. Videos and WebP have noise. alpha: some pixels are see-through. quality: 0 to 1, lower uses fewer colors and skips small changes. */
+export function gifWriter({ width, height, forever, alpha, exact, quality }) {
   const u16 = (n) => [n & 255, n >> 8], frames = [];
+  const most = Math.max(8, Math.round(255 * quality ** 1.5)), slack = (exact ? 0 : 5) + Math.round((1 - quality) * 24);
   let before = null;
   return {
     add(ctx, ms) {
@@ -184,7 +185,7 @@ export function gifWriter({ width, height, forever, alpha, exact }) {
       if (alpha) {
         // See-through GIFs are written as whole frames: a GIF can't make a pixel see-through again any other way.
       } else {
-        const found = changed(before, data, width, height, exact ? 0 : 5);
+        const found = changed(before, data, width, height, slack);
         if (!found) return void (frames.at(-1).ms += ms);
         ({ box, same } = found);
         before ??= data; // `changed` keeps this one up to date
@@ -195,7 +196,7 @@ export function gifWriter({ width, height, forever, alpha, exact }) {
         crop.set(data.subarray(from * 4, (from + w) * 4), row * w * 4);
         for (let i = 0; i < w; i++) use[row * w + i] = same ? !same[from + i] : data[(from + i) * 4 + 3] > 127;
       }
-      const colors = reduce(crop, use, index, 255, exact), clear = colors.length;
+      const colors = reduce(crop, use, index, most, exact), clear = colors.length;
       for (let i = 0; i < use.length; i++) if (!use[i]) index[i] = clear;
       const bits = Math.max(1, Math.ceil(Math.log2(clear + 1)));
       const table = new Uint8Array(3 << bits);

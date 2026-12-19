@@ -23,10 +23,10 @@ export async function room(encoder) {
 export const finished = (encoder) => Promise.race([encoder.flush(), new Promise((_, fail) => setTimeout(fail, PATIENCE, new Error("the encoder stalled")))]);
 
 /** Video sizes have to be even. */
-export async function movieWriter({ width, height, mov, sound, failed }) {
+export async function movieWriter({ width, height, mov, sound, quality, failed }) {
   const video = { samples: [], width, height }, pixels = width * height;
   // Baseline (42e0) is the simplest kind of H.264. The better ones hang in the iPhone simulator, and may put frames out of order.
-  const config = { codec: pixels > 2_200_000 ? "avc1.42e033" : "avc1.42e02a", width, height, framerate: 30, bitrate: Math.max(500_000, pixels * 4), avc: { format: "avc" } };
+  const config = { codec: pixels > 2_200_000 ? "avc1.42e033" : "avc1.42e02a", width, height, framerate: 30, bitrate: Math.round(Math.max(500_000, pixels * 4) * quality), avc: { format: "avc" } };
   if (!(await globalThis.VideoEncoder?.isConfigSupported(config).catch(() => null))?.supported) throw new Error("no H.264 encoder for this size");
   const encoder = new VideoEncoder({
     output(c, info) {

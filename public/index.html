@@ -27,6 +27,8 @@
 <body class="empty">
 <svg style="display:none">
   <symbol id="mark" viewBox="0 0 16 16"><g fill="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M2 3.5 7 8l-5 4.5Z" opacity=".45"/><path d="M8.5 3.5 14 8l-5.5 4.5Z"/></g></symbol>
+  <symbol id="copyIcon" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+  <symbol id="checkIcon" viewBox="0 0 24 24"><path d="m5.5 12.5 4 4 9-9.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 </svg>
 
 <div class="streaks" id="streaks" aria-hidden="true"></div>
@@ -40,63 +42,135 @@
       <button type="button" value="dark" aria-label="Dark mode" title="Dark mode"><svg viewBox="0 0 20 20" stroke-width="1.7"><path d="M16.5 12.4A7 7 0 0 1 7.6 3.5a7 7 0 1 0 8.9 8.9Z"/></svg></button>
       <button type="button" value="light dark" aria-label="System theme" title="System theme"><svg viewBox="0 0 20 20" stroke-width="1.6"><rect x="2.5" y="3.5" width="15" height="10.5" rx="1.8"/><path d="M7 17h6M10 14v3"/></svg></button>
     </div>
+    <!-- Add the href when the project is on GitHub. -->
+    <a class="source-link" href="https://github.com/yuenletsgo/zoomies" title="GitHub" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" role="img" aria-label="GitHub"><path d="M12 .7a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2.23c-3.22.7-3.9-1.37-3.9-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.78 1.2 1.78 1.2 1.04 1.77 2.71 1.26 3.38.96.1-.75.4-1.26.74-1.55-2.57-.3-5.27-1.29-5.27-5.69 0-1.26.45-2.29 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.16 1.18A10.9 10.9 0 0 1 12 6.13a11 11 0 0 1 2.88.38c2.19-1.49 3.15-1.18 3.15-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.09 0 4.41-2.71 5.39-5.29 5.68.42.36.79 1.06.79 2.14v3.26c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .7Z"/></svg></a>
   </div>
 </header>
 
 <main>
   <section class="start">
-    <span class="mark"><svg aria-hidden="true"><use href="#mark"/></svg></span>
-    <h1>Give your GIF the zoomies</h1>
-    <p>Speed up or slow down a GIF or video, and make it loop smoothly.</p>
+    <div class="intro">
+      <span class="mark"><svg aria-hidden="true"><use href="#mark"/></svg></span>
+      <h1 aria-label="Give your GIF or video the zoomies">Give your <span id="word">GIF</span> the zoomies</h1>
+      <p>Speed it up, slow it down, or make it come alive on hover.</p>
+    </div>
     <label class="drop">
       <input type="file" id="file" accept="image/gif,image/webp,video/*">
       <span class="primary">Choose a file</span>
       <span class="hint"><span class="mouse">or drop it here. </span>GIF, WebP, MP4, MOV or WebM</span>
+      <span class="private">Your file stays on your device. Nothing is uploaded.</span>
     </label>
-    <p id="message" role="status"></p>
-    <p class="private">Your file stays on your device. Nothing is uploaded.</p>
+    <div class="below">
+      <p id="message" role="status"></p>
+      <!-- What the settings can do, before there's a file. Not buttons: they only show. -->
+      <ul class="features" aria-label="What you can do">
+        <li class="pill">Change speed <b>0.5× – 10×</b></li>
+        <li class="pill">Loop <b>Forever</b><b>Once</b><b>Back &amp; forth</b></li>
+        <li class="pill">Convert to <b>GIF</b><b>WebP</b><b>MP4</b><b>MOV</b></li>
+        <li class="pill">Sound <b>Keep</b><b>Remove</b></li>
+        <li class="pill">Compress</li>
+        <li class="pill">Hover effect <b>Zoomies</b><b>Wake up</b><b>Freeze</b></li>
+        <li class="pill">Pick a cover frame</li>
+      </ul>
+    </div>
   </section>
 
   <div class="workspace">
+    <div class="left">
     <section class="preview-panel">
       <div class="panel-title"><h2>Preview</h2><span id="status" role="status"></span></div>
       <div class="preview-stage" id="stage">
+        <div id="result"></div>
+        <p id="try" aria-hidden="true"></p>
+        <p id="percent" aria-hidden="true"></p>
         <button type="button" id="play" aria-label="Pause" title="Pause">
           <svg class="pause" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M5 4h3.5v12H5zM11.5 4H15v12h-3.5z"/></svg>
           <svg class="go" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M6 3.5 16 10 6 16.5Z"/></svg>
         </button>
       </div>
       <div class="save-row">
-        <p id="sizes" role="status"></p>
+        <div class="sizes">
+          <p id="sizes" role="status"></p>
+          <button type="button" class="text-button for-hover" id="only">Picture only</button>
+        </div>
         <button type="button" class="primary" id="save"></button>
       </div>
     </section>
+    <details class="code-row for-hover" id="codeRow" open>
+      <summary>Code</summary>
+      <div class="body">
+        <p>Put the picture on your site, paste this code where you want it, then change the highlighted path to where the picture is.</p>
+        <div class="code-box">
+          <pre tabindex="0" aria-label="Code"><code id="code"></code></pre>
+          <button type="button" id="copy"><span role="status">Copy code</span><svg stroke-width="1.8" aria-hidden="true"><use href="#copyIcon"/></svg></button>
+        </div>
+      </div>
+    </details>
+    </div>
 
     <form class="settings-panel" id="settings">
       <div class="panel-title"><h2>Settings</h2><button type="button" class="text-button" id="another">New file</button></div>
       <fieldset>
+        <legend>Make</legend>
+        <div class="grid" id="mode">
+          <button type="button" value="file">A file</button><button type="button" value="hover">Hover effect</button>
+        </div>
+      </fieldset>
+      <fieldset class="for-hover">
+        <legend>When hovered</legend>
+        <div class="grid three" id="hoverStyle">
+          <button type="button" value="zoom">Zoomies</button><button type="button" value="wake">Wake up</button><button type="button" value="freeze">Freeze</button>
+        </div>
+        <p class="note" id="hoverNote"></p>
+      </fieldset>
+      <fieldset class="for-hover" id="restBox">
+        <legend>Speed normally <output id="restText" for="rest"></output></legend>
+        <input type="range" id="rest" aria-label="Normal speed" min="0.25" max="4" step="0.25">
+      </fieldset>
+      <fieldset class="for-hover" id="rushBox">
+        <legend>Speed on hover <output id="rushText" for="rush"></output></legend>
+        <input type="range" id="rush" aria-label="Hover speed" min="0.25" max="10" step="0.25">
+      </fieldset>
+      <fieldset class="for-hover" id="coverBox">
+        <legend>Cover frame <output id="coverText" for="cover"></output></legend>
+        <input type="range" id="cover" aria-label="Cover frame" min="0" step="1">
+        <p class="note" id="coverNote"></p>
+      </fieldset>
+      <fieldset class="for-hover switches" aria-label="Playback">
+        <label title="Plays forward, then backward, so there's no jump">Back &amp; forth<input type="checkbox" role="switch" id="back"></label>
+        <label id="resetBox" title="Goes back to the first frame when the mouse leaves">Reset on leave<input type="checkbox" role="switch" id="reset"></label>
+      </fieldset>
+      <fieldset class="for-file">
         <legend>Speed <output id="speedText" for="speed"></output></legend>
         <input type="range" id="speed" aria-label="Speed" min="0.5" max="10" step="0.25">
         <div class="grid three" id="speeds" role="group" aria-label="Common speeds">
-          <button type="button" value="0.5">0.5×</button><button type="button" value="1.5">1.5×</button><button type="button" value="2">2×</button>
+          <button type="button" value="0.5">0.5×</button><button type="button" value="1">1×</button><button type="button" value="2">2×</button>
           <button type="button" value="4">4×</button><button type="button" value="6">6×</button><button type="button" value="10">10×</button>
         </div>
       </fieldset>
-      <fieldset>
-        <legend>Loop</legend>
-        <div class="grid three" id="loop">
-          <button type="button" value="forever">Forever</button><button type="button" value="once">Once</button><button type="button" value="bounce" title="Plays forward, then backward, so there's no jump">Back &amp; forth</button>
-        </div>
-        <p class="note" id="loopNote"></p>
-      </fieldset>
-      <fieldset>
-        <legend>Save as</legend>
-        <div class="grid four" id="format">
-          <button type="button" value="gif">GIF</button><button type="button" value="webp">WebP</button><button type="button" value="mp4">MP4</button><button type="button" value="mov">MOV</button>
-        </div>
-        <p class="note" id="formatNote"></p>
-      </fieldset>
-      <fieldset id="soundBox">
+      <div class="pair for-file">
+        <fieldset>
+          <legend>Loop</legend>
+          <div class="grid three" id="loop">
+            <button type="button" value="forever">Forever</button><button type="button" value="once">Once</button><button type="button" value="bounce" title="Plays forward, then backward, so there's no jump">Back &amp; forth</button>
+          </div>
+          <select class="picker" id="loopSelect" aria-label="Loop">
+            <option value="forever">Forever</option><option value="once">Once</option><option value="bounce">Back &amp; forth</option>
+          </select>
+          <p class="note" id="loopNote"></p>
+        </fieldset>
+        <fieldset>
+          <legend>Convert to</legend>
+          <div class="grid four" id="format">
+            <button type="button" value="gif">GIF</button><button type="button" value="webp">WebP</button><button type="button" value="mp4">MP4</button><button type="button" value="mov">MOV</button>
+          </div>
+          <select class="picker" id="formatSelect" aria-label="Convert to">
+            <option value="gif">GIF</option><option value="webp">WebP</option><option value="mp4">MP4</option><option value="mov">MOV</option>
+          </select>
+          <p class="note" id="formatNote"></p>
+        </fieldset>
+      </div>
+      <fieldset class="for-file" id="soundBox">
         <legend>Sound</legend>
         <div class="grid" id="sound">
           <button type="button" value="">Remove</button><button type="button" value="keep">Keep</button>
@@ -104,9 +178,10 @@
         <p class="note" id="soundNote"></p>
       </fieldset>
       <fieldset>
-        <legend>Size <output id="widthText" for="width"></output></legend>
-        <input type="range" id="width" aria-label="Width in pixels">
-        <p class="note" id="widthNote"></p>
+        <legend>Compress <output id="qualityText" for="quality"></output></legend>
+        <input type="range" id="quality" aria-label="Quality" min="10" max="100" step="5">
+        <p class="note">Drag left for a smaller file.</p>
+        <p class="note" id="sizeNote"></p>
       </fieldset>
     </form>
   </div>

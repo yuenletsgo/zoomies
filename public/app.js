@@ -1,6 +1,8 @@
-import { Problem, convert, loadVideo, open, sizeFor } from "./convert.js";
+import { Problem, convert, loadVideo, makeStrip, open, sizeFor } from "./convert.js";
+import { NOTE, guide, snippet } from "./hover.js";
 import { canEncodeSound } from "./movie.js";
-import { length, plan } from "./timeline.js";
+import { length, plan, strip } from "./timeline.js";
+import { zip } from "./zip.js";
 
 const $ = (id) => document.getElementById(id);
 const page = document.body.classList;
@@ -10,92 +12,216 @@ const touch = matchMedia("(pointer: coarse)").matches;
 
 let file = null;
 let source = null; // the open file, see open() in convert.js
-let options = { speed: 2, loop: "forever", format: "gif", width: 0, sound: false };
-let sized = false; // true once the visitor has picked a width
+let options = { speed: 2, loop: "forever", format: "gif", quality: 100, sound: false };
+let hover = { style: "zoom", rest: 1, rush: 3, back: false, reset: true, cover: 0 };
 let hasSound = false;
 let soundWorks = false;
 let made = null; // the finished file, until a setting changes
+let bytes = null; // in Hover mode, the picture's bytes, for the zip
 let job = null; // stops the conversion that's running
 let waiting; // timer for the automatic conversion
 let latest = 0; // the newest file; ones opened earlier are ignored
 
 const press = (box, value) => { for (const b of $(box).querySelectorAll("button")) b.setAttribute("aria-pressed", b.value === value); };
 const size = (bytes) => (bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1000))} KB` : `${(bytes / 1e6).toFixed(1)} MB`);
-const isMovie = () => options.format === "mp4" || options.format === "mov";
+const hovering = () => page.contains("hovering");
+const isMovie = () => !hovering() && (options.format === "mp4" || options.format === "mov");
 
-// A GIF or WebP as wide as a video would be huge, so those start at 480 pixels until the visitor picks a width.
-const width = () => (sized ? options.width : source.url && !isMovie() ? Math.min(480, source.width) : source.width);
-const settings = () => ({ ...options, width: width(), sound: options.sound && hasSound && soundWorks });
+// A GIF or WebP as wide as a video would be huge, and a hover picture has to hold every frame.
+const width = () => (hovering() ? Math.min(320, source.width) : source.url && !isMovie() ? Math.min(480, source.width) : source.width);
+const baked = () => hover.back && hover.style === "zoom"; // the picture also holds the way back
+const settings = () => ({ ...options, width: width(), both: baked(), sound: options.sound && hasSound && soundWorks });
+/** What the player shows: in Hover mode, the normal speed until the picture is ready. */
+const playing = () => (hovering() ? { speed: hover.rest, loop: hover.back ? "bounce" : "forever", format: "webp" } : options);
+const HOVER = {
+  zoom: () => (hover.rush < hover.rest ? "Slows down when you hover." : "Speeds up when you hover."),
+  wake: () => "Stays still until you hover.",
+  freeze: () => "Stops on the cover frame when you hover.",
+};
 
 function draw() {
+  $("quality").value = options.quality;
+  $("qualityText").value = `${options.quality}% quality`;
+  press("mode", hovering() ? "hover" : "file");
+  return hovering() ? drawHover() : drawFile();
+}
+
+function drawFile() {
   const frames = plan(source, options), out = sizeFor(source, width(), options.format);
   $("speed").value = options.speed;
   $("speedText").value = `${options.speed}×`;
   press("speeds", String(options.speed));
   press("loop", options.loop);
   press("format", options.format);
+  $("loopSelect").value = options.loop;
+  $("formatSelect").value = options.format;
   press("sound", options.sound ? "keep" : "");
-  $("width").value = width();
-  $("widthText").value = `${out.width} × ${out.height}`;
-  $("widthNote").textContent = source.reduced ? "This file is very large, so Zoomies works with a smaller copy." : "";
+  $("sizeNote").textContent = source.reduced ? "This file is very large, so Zoomies works with a smaller copy." : source.width > width() ? `${NAMES[options.format]} files made from a video are ${width()} pixels wide, or they'd be huge.` : "";
   $("loopNote").textContent = isMovie() && options.loop !== "bounce" ? `An ${NAMES[options.format]} can't say if it repeats. The app that plays it decides.` : "";
   $("formatNote").textContent = isMovie() && source.alpha ? "Videos can't be see-through, so the background turns white." : "";
   $("soundBox").hidden = !hasSound;
   for (const b of $("sound").children) b.disabled = !isMovie() || !soundWorks;
   $("soundNote").textContent = !isMovie() ? `${NAMES[options.format]} files are always silent.` : !soundWorks ? "This browser can't save sound. Try Chrome or Safari." : options.sound && options.speed !== 1 ? `Sounds ${options.speed > 1 ? "higher" : "lower"}, like a tape at the wrong speed.` : "";
   const seconds = length(frames) / 1000;
-  $("status").textContent = `${seconds < 10 ? seconds.toFixed(2) : seconds.toFixed(1)} s · ${frames.length} frames`;
-  $("sizes").innerHTML = made ? `${size(file.size)} → <b>${size(made.size)}</b>` : `Original ${size(file.size)}`;
-  if (!job) $("save").textContent = made ? (canShare() ? "Save" : "Download") : `Make ${NAMES[options.format]}`;
+  $("status").textContent = `${out.width} × ${out.height} · ${seconds < 10 ? seconds.toFixed(2) : seconds.toFixed(1)} s · ${frames.length} frames`;
+  const saved = made ? Math.round((1 - made.size / file.size) * 100) : 0;
+  $("sizes").innerHTML = made ? `${size(file.size)} → <b>${size(made.size)}</b>${saved ? ` · ${Math.abs(saved)}% ${saved > 0 ? "smaller" : "bigger"}` : ""}` : `Original ${size(file.size)}`;
+  if (!page.contains("making")) $("save").textContent = made ? (canShare() ? "Save" : "Download") : `Make ${NAMES[options.format]}`;
   return { frames, work: frames.length * out.width * out.height };
+}
+
+function drawHover() {
+  const out = sizeFor(source, width(), "gif"), { frames, choppy } = strip(source, out.width, out.height, baked());
+  $("rest").value = hover.rest;
+  $("rush").value = hover.rush;
+  $("restText").value = `${hover.rest}×`;
+  $("rushText").value = `${hover.rush}×`;
+  $("restBox").hidden = hover.style === "wake";
+  $("coverBox").hidden = hover.style === "zoom";
+  $("resetBox").hidden = hover.style === "freeze"; // it always starts over
+  $("coverNote").textContent = hover.style === "wake" ? "The frame people see before they hover." : "The frame it stops on when people hover.";
+  $("cover").max = frames.length - 1;
+  $("cover").value = hover.cover = Math.min(hover.cover, frames.length - 1);
+  $("coverText").value = `${hover.cover + 1} / ${frames.length}`;
+  $("rushBox").hidden = hover.style === "freeze";
+  press("hoverStyle", hover.style);
+  $("back").checked = hover.back;
+  $("reset").checked = hover.reset;
+  $("hoverNote").textContent = `${HOVER[hover.style]()} On phones, tap it.`;
+  $("sizeNote").textContent = choppy ? "This clip is too long to fit every frame, so it looks choppy. Use a shorter one." : "";
+  $("status").textContent = `${out.width} × ${out.height} · ${(source.duration / 1000).toFixed(2)} s · ${frames.length} frames`;
+  $("sizes").innerHTML = made ? `Picture <b>${size(made.size)}</b>` : `Original ${size(file.size)}`;
+  if (!page.contains("making")) $("save").textContent = made ? (canShare() ? "Save" : "Download") : "Make picture";
+  $("codeRow").hidden = $("only").hidden = !made;
+  if (made) {
+    const [start, rest] = code(made.name).split(`"${made.name}"`), [middle, end] = rest.split(NOTE), el = (tag, textContent) => Object.assign(document.createElement(tag), { textContent });
+    $("code").replaceChildren(`${start}"`, el("mark", made.name), `"${middle}`, el("em", NOTE), end);
+  }
+  return { frames: plan(source, playing()), work: frames.length * out.width * out.height };
+}
+
+function code(url) {
+  const out = sizeFor(source, width(), "gif"), { frames, across, duration } = strip(source, out.width, out.height, baked());
+  return snippet({ ...hover, ...out, name: file.name, url, count: frames.length, across, duration, alternate: hover.back && !baked() });
+}
+
+/** Puts what was made in the preview: the hover effect, with the same code people copy, or the file if a lower quality may be visible. */
+let shown = "";
+function show() {
+  URL.revokeObjectURL(shown);
+  const on = !!made && (hovering() || (options.quality < 100 && !page.contains("paused")));
+  page.toggle("covered", on);
+  if (!on) return $("result").replaceChildren();
+  shown = URL.createObjectURL(made);
+  player.element.pause?.();
+  if (hovering()) {
+    $("result").style.setProperty("--ratio", source.width / source.height);
+    return $("result").replaceChildren(document.createRange().createContextualFragment(code(shown)));
+  }
+  const movie = isMovie(), view = movie ? loadVideo(shown) : Object.assign(new Image(), { src: shown, alt: "" });
+  $("result").replaceChildren(view);
+  if (!movie) return;
+  view.loop = options.loop !== "once";
+  view.muted = !settings().sound;
+  view.play().catch(() => {});
+}
+
+function changeHover(next) {
+  const before = baked();
+  hover = { ...hover, ...next };
+  if (baked() !== before) return change(); // needs another picture
+  const { frames } = draw();
+  made ? show() : player.set(frames);
+}
+
+/** While a file is being made: the preview dims and breathes under a big percentage, and the button waits. */
+function busy(on) {
+  page.toggle("making", on);
+  $("save").disabled = on;
+  if (!on) return;
+  $("percent").textContent = "0%";
+  $("save").textContent = touch ? "Save" : "Download";
 }
 
 /** A setting changed, so the finished file is out of date. */
 function change(next = {}) {
   options = { ...options, ...next };
   made = null;
+  show();
   job?.abort();
   job = null;
   const { frames, work } = draw();
   player.set(frames);
   clearTimeout(waiting);
+  busy(work < 25e6);
   if (work < 25e6) waiting = setTimeout(make, 500); // quick enough to do without asking
 }
 
 async function make() {
   clearTimeout(waiting);
   const mine = (job = new AbortController());
-  const bar = (part) => { if (job === mine) $("save").textContent = `${Math.floor(part * 100)}%`; };
-  bar(0);
+  const bar = (part) => { if (job === mine) $("percent").textContent = `${Math.floor(part * 100)}%`; };
+  busy(true);
   try {
-    const blob = await convert(source, settings(), { progress: bar, signal: mine.signal });
-    if (job === mine) made = new File([blob], `${file.name.replace(/\.\w+$/, "")}-${options.speed}x.${options.format}`, { type: MIME[options.format] });
+    const blob = await (hovering() ? makeStrip : convert)(source, settings(), { progress: bar, signal: mine.signal });
+    const data = hovering() ? new Uint8Array(await blob.arrayBuffer()) : null;
+    if (job !== mine) return;
+    if (hovering()) { made = new File([blob], `zoomies.${blob.type.slice(6).replace("jpeg", "jpg")}`, { type: blob.type }); bytes = data; }
+    else made = new File([blob], `zoomies-${file.name.replace(/\.\w+$/, "")}-${options.speed}x.${options.format}`, { type: MIME[options.format] });
   } catch (e) {
     if (job !== mine) return;
     console.error(e);
     job = null;
+    busy(false);
     draw();
-    $("sizes").textContent = e instanceof Problem ? e.message : `Couldn't make this ${NAMES[options.format]}. Try a smaller size or another format.`;
+    $("sizes").textContent = e instanceof Problem ? e.message : hovering() ? "Couldn't make the picture. Try a shorter clip." : `Couldn't make this ${NAMES[options.format]}. Try another format or a shorter clip.`;
     return;
   }
-  if (job !== mine) return;
   job = null;
+  busy(false);
   draw();
+  show();
 }
 
 // Phones get the share sheet, which can save to Photos. Computers download.
-const canShare = () => touch && !!navigator.canShare?.({ files: [new File(["x"], `x.${options.format}`, { type: MIME[options.format] })] });
-$("save").addEventListener("click", async () => {
+const canShare = (f = made) => touch && !!navigator.canShare?.({ files: [f] });
+/** What Download gives in Hover mode: the picture, and a page that shows the effect and how to put it on a site. */
+function bundle() {
+  const page = new TextEncoder().encode(guide(code(made.name), made.name));
+  return new File([zip([{ name: made.name, data: bytes }, { name: "zoomies-how-to-use.html", data: page }])], "zoomies.zip", { type: "application/zip" });
+}
+function deliver(f) {
+  if (canShare(f)) return navigator.share({ files: [f] }).catch((e) => { if (e.name !== "AbortError") download(f); });
+  download(f);
+}
+$("save").addEventListener("click", () => {
   if (!source || job) return;
   if (!made) return make();
-  if (canShare()) return navigator.share({ files: [made] }).catch((e) => { if (e.name !== "AbortError") download(); });
-  download();
+  deliver(hovering() ? bundle() : made);
 });
-function download() {
-  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(made), download: made.name });
+$("only").addEventListener("click", () => made && deliver(made));
+function download(f) {
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(f), download: f.name });
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
 }
+
+// The hint under a hover effect goes away once someone has tried it.
+$("try").textContent = touch ? "Tap the picture to see the effect" : "Hover over the picture to see the effect";
+for (const type of ["pointerover", "focusin"]) $("result").addEventListener(type, (e) => { if (e.target.closest("#result > div")) page.add("tried"); });
+
+if (matchMedia("(max-width: 560px)").matches) $("codeRow").open = false; // the code is long, so phones start with it folded
+$("copy").addEventListener("click", async (e) => {
+  const button = e.currentTarget;
+  try { await navigator.clipboard.writeText($("code").textContent); } catch { return getSelection().selectAllChildren($("code")); }
+  const copied = (yes) => {
+    button.classList.toggle("copied", yes);
+    button.firstChild.textContent = yes ? "Copied" : "Copy code";
+    button.querySelector("use").setAttribute("href", yes ? "#checkIcon" : "#copyIcon");
+  };
+  copied(true);
+  setTimeout(copied, 1400, false);
+});
 
 // Plays the preview. Images are drawn from the same frames that go in the file. Videos play in a <video>.
 const player = {
@@ -112,14 +238,15 @@ const player = {
     if (this.over) page.remove("paused");
     this.over = false;
     this.frames = frames;
+    ({ speed: this.speed, loop: this.loop } = playing());
     this.total = length(frames);
     if (source.url) {
       const v = this.element;
-      v.playbackRate = v.defaultPlaybackRate = options.speed;
+      v.playbackRate = v.defaultPlaybackRate = this.speed;
       v.preservesPitch = false;
       v.muted = !settings().sound || !isMovie();
-      v.loop = options.loop === "forever";
-      if (options.loop !== "bounce") this.back = false;
+      v.loop = this.loop === "forever";
+      if (this.loop !== "bounce") this.back = false;
       if (!page.contains("paused") && !this.back) this.run();
     } else {
       this.restart();
@@ -137,35 +264,36 @@ const player = {
   run() {
     const v = this.element;
     if (v.ended) v.currentTime = 0;
-    v.play().catch(() => { page.add("paused"); this.label(); }); // the browser wants a tap first
+    v.play().catch((e) => { if (e.name !== "AbortError") { page.add("paused"); this.label(); } }); // the browser wants a tap first
   },
-  stop() { page.add("paused"); this.held = performance.now() - this.began; this.element.pause?.(); this.label(); },
+  stop() { page.add("paused"); this.held = performance.now() - this.began; this.element.pause?.(); this.label(); show(); },
   toggle() {
     if (!page.contains("paused")) return this.stop();
     page.remove("paused");
     this.over = false;
     if (source.url) { this.back ? this.turn() : this.run(); }
-    else if (options.loop === "once" && this.shown === this.frames.length - 1) this.restart();
+    else if (this.loop === "once" && this.shown === this.frames.length - 1) this.restart();
     else this.began = performance.now() - this.held;
     this.label();
+    show();
   },
   label() { $("play").ariaLabel = $("play").title = page.contains("paused") ? "Play" : "Pause"; },
   turn() { this.back = true; this.from = this.element.currentTime; this.began = performance.now(); },
   tick(now) {
-    if (!source || page.contains("paused")) return;
+    if (!source || page.contains("paused") || page.contains("covered")) return;
     const v = this.element;
     if (source.url) {
-      if (v.ended && options.loop === "bounce" && !this.back) this.turn();
-      else if (v.ended && options.loop === "once") { this.stop(); this.over = true; }
+      if (v.ended && this.loop === "bounce" && !this.back) this.turn();
+      else if (v.ended && this.loop === "once") { this.stop(); this.over = true; }
       if (!this.back || v.seeking) return;
       // Browsers can't play a video backward, so jump back step by step. The finished file is smoother than this.
-      const time = this.from - ((now - this.began) / 1000) * options.speed;
+      const time = this.from - ((now - this.began) / 1000) * this.speed;
       v.currentTime = Math.max(0, time);
       if (time <= 0) { this.back = false; this.run(); }
       return;
     }
     let t = now - this.began;
-    if (options.loop === "once" && t >= this.total) { this.paint(this.frames.length - 1); this.stop(); this.over = true; return; }
+    if (this.loop === "once" && t >= this.total) { this.paint(this.frames.length - 1); this.stop(); this.over = true; return; }
     t = Math.max(0, t) % this.total;
     this.paint(this.frames.findLastIndex((f) => f.at <= t));
   },
@@ -189,11 +317,11 @@ async function load(next) {
   source?.close();
   source = opened;
   file = next;
-  sized = hasSound = false;
+  page.remove("tried");
+  hasSound = false;
+  hover.cover = 0;
   options = { ...options, format: source.type, sound: false };
   $("name").textContent = file.name;
-  $("width").max = source.width;
-  $("width").min = Math.min(source.width, 64);
   $("message").textContent = "";
   page.remove("empty");
   player.open();
@@ -212,16 +340,25 @@ $("home").addEventListener("click", () => {
   job?.abort();
   job = null;
   clearTimeout(waiting);
+  busy(false);
   source.close();
+  made = null;
+  show();
   player.element.remove();
-  player.element = source = file = made = null;
+  player.element = source = file = null;
   $("name").textContent = $("message").textContent = "";
   page.add("empty");
 });
 $("play").addEventListener("click", () => player.toggle());
 
 $("speed").addEventListener("input", (e) => change({ speed: Number(e.target.value) }));
-$("width").addEventListener("input", (e) => { sized = true; change({ width: Number(e.target.value) }); });
+$("quality").addEventListener("input", (e) => change({ quality: Number(e.target.value) }));
+$("mode").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { page.toggle("hovering", b.value === "hover"); change(); } });
+for (const id of ["rest", "rush", "cover"]) $(id).addEventListener("input", (e) => changeHover({ [id]: Number(e.target.value) }));
+$("hoverStyle").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) changeHover({ style: b.value }); });
+$("back").addEventListener("change", (e) => changeHover({ back: e.target.checked }));
+$("reset").addEventListener("change", (e) => changeHover({ reset: e.target.checked }));
+for (const [id, key] of [["loopSelect", "loop"], ["formatSelect", "format"]]) $(id).addEventListener("change", (e) => change({ [key]: e.target.value }));
 for (const [box, read] of [["speeds", (v) => ({ speed: Number(v) })], ["loop", (loop) => ({ loop })], ["format", (format) => ({ format })], ["sound", (v) => ({ sound: !!v })]]) {
   $(box).addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) change(read(b.value)); });
 }
@@ -231,14 +368,30 @@ addEventListener("dragover", (e) => { e.preventDefault(); page.add("dragging"); 
 addEventListener("dragleave", (e) => { if (!e.relatedTarget) page.remove("dragging"); });
 addEventListener("drop", (e) => { e.preventDefault(); page.remove("dragging"); load(e.dataTransfer.files[0]); });
 
+// Shows only the chosen theme. With a mouse, hovering opens the other two (see style.css). On touch screens a tap opens them and a second tap picks one.
 $("pageTheme").addEventListener("click", (e) => {
   const button = e.target.closest("button");
   if (!button) return;
+  const group = $("pageTheme");
+  if (!matchMedia("(hover: hover)").matches && !group.classList.contains("open")) return group.classList.add("open");
+  group.classList.remove("open");
   setTheme(button.value);
   try { localStorage.theme = button.value } catch {}
   press("pageTheme", button.value);
 });
 press("pageTheme", theme);
+addEventListener("click", (e) => { if (!e.target.closest("#pageTheme")) $("pageTheme").classList.remove("open"); });
+
+// The headline cycles through the kinds of file Zoomies opens.
+if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  const words = ["GIF", "WebP", "MP4", "MOV", "WebM"];
+  let w = 0;
+  setInterval(() => {
+    if (!page.contains("empty")) return;
+    $("word").textContent = words[(w = (w + 1) % words.length)];
+    $("word").animate([{ opacity: 0, transform: "translateY(.35em)" }, { opacity: 1, transform: "none" }], { duration: 350, easing: "cubic-bezier(.2, .8, .3, 1.2)" });
+  }, 1600);
+}
 
 $("streaks").innerHTML = Array.from({ length: 16 }, (_, i) => {
   const seconds = 2 + Math.random() * 5;

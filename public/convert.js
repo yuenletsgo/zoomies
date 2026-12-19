@@ -2,7 +2,7 @@
 import { gifWriter, readGif } from "./gif.js";
 import { movSound } from "./mov-sound.js";
 import { movieWriter } from "./movie.js";
-import { length, plan } from "./timeline.js";
+import { length, plan, strip } from "./timeline.js";
 import { readWebp, webpWriter } from "./webp.js";
 
 export class Problem extends Error {} // has a message for the visitor
@@ -133,7 +133,7 @@ export function sizeFor(source, width, format) {
   return { width: fit(width), height: fit((width * source.height) / source.width) };
 }
 
-/** options: { speed, loop: "forever" | "once" | "bounce", format, width, sound }. Returns the new file as a Blob. */
+/** options: { speed, loop: "forever" | "once" | "bounce", format, width, quality: 10 to 100, sound }. Returns the new file as a Blob. */
 export async function convert(source, options, { progress, signal }) {
   const { speed, loop, format } = options, frames = plan(source, options), movie = format === "mp4" || format === "mov";
   const { width, height } = sizeFor(source, options.width, format);
@@ -141,7 +141,7 @@ export async function convert(source, options, { progress, signal }) {
   const ctx = canvas.getContext("2d", { willReadFrequently: !movie });
   ctx.imageSmoothingQuality = "high";
   let error = null;
-  const setup = { width, height, forever: loop !== "once", alpha: source.alpha && !movie, exact: source.type === "gif", mov: format === "mov", failed: (e) => (error ??= e) };
+  const setup = { width, height, forever: loop !== "once", alpha: source.alpha && !movie, exact: source.type === "gif", quality: options.quality / 100, mov: format === "mov", failed: (e) => (error ??= e) };
   if (movie && options.sound) setup.sound = await respeed(await source.sound, speed, length(frames) / 1000, loop === "bounce");
   const writer = await (format === "gif" ? gifWriter : format === "webp" ? webpWriter : movieWriter)(setup);
   try {
@@ -161,4 +161,25 @@ export async function convert(source, options, { progress, signal }) {
   } finally {
     writer.stop?.();
   }
+}
+
+/** Hover mode: every frame in one picture. A WebP, or in Safari (which can't make those from a canvas) a JPEG, or a PNG if it's see-through. */
+export async function makeStrip(source, { width: wide, quality, both }, { progress, signal }) {
+  const { width, height } = sizeFor(source, wide, "gif"), { frames, across } = strip(source, width, height, both);
+  const canvas = Object.assign(document.createElement("canvas"), { width: across ? width * frames.length : width, height: across ? height : height * frames.length });
+  const ctx = canvas.getContext("2d");
+  ctx.imageSmoothingQuality = "high";
+  for (const [i, frame] of frames.entries()) {
+    ctx.setTransform(1, 0, 0, 1, across ? i * width : 0, across ? 0 : i * height);
+    await source.draw(ctx, frame, width, height);
+    progress((i + 1) / frames.length);
+    await breathe();
+    signal.throwIfAborted();
+  }
+  const save = (type) => new Promise((done) => canvas.toBlob(done, type, (0.8 * quality) / 100));
+  let blob = await save("image/webp");
+  if (blob && blob.type !== "image/webp" && !source.alpha) blob = await save("image/jpeg");
+  signal.throwIfAborted();
+  if (!blob) throw new Error("the picture is too big for this browser");
+  return blob;
 }
