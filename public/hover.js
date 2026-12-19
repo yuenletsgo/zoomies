@@ -1,25 +1,9 @@
-// The code people paste in their own site in Hover mode.
-
 const round = (n) => Number(n.toFixed(2));
 
 const bare = (name) => name.replace(/\.\w+$/, "");
 
 export const NOTE = "/* don't forget to update the path */";
 
-/**
- * A GIF can't change speed while it plays, so this flips through a picture of all frames with steps(). No JavaScript.
- * To change speed without jumping to another frame, the same animation runs twice: one at the slower speed, and one that adds the
- * difference and pauses when it isn't needed. Both go forward, because running one backward to slow down makes the picture shake.
- * The second starts half a frame ahead, so at equal speeds the two take turns instead of skipping frames together.
- * `add` sums the two positions, and the picture repeats as a background, so any sum lands on a frame.
- * name: the file's name, used to describe the picture. style: "zoom" | "wake" | "freeze". rest and rush: the speed normally and on hover.
- * reset: back to the first frame when the mouse leaves. An animation only restarts if its name goes away for a moment. So the box holds
- * the name in --go, which is "none" on hover and changes back 50ms late, and the ::before that plays it takes the name from there.
- * (It has to be a parent and a child: an element can't use its own late value.) Browsers from before 2025 may carry on instead.
- * cover: for "wake", the frame shown before the hover: a paused animation that starts partway through stays on that frame.
- * For "freeze", the frame shown during the hover: the animation goes away, and so it starts over when the mouse leaves (no reset needed).
- * duration: one round at 1×, in milliseconds. alternate: go back and forth (strip() puts the way back in the picture for "zoom").
- */
 export function snippet({ name, url, width, height, count, across, duration, style, rest, rush, alternate, reset, cover = 0 }) {
   if (style === "freeze") reset = false;
   const id = "zoomies", label = bare(name).replace(/[&<"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -49,7 +33,6 @@ export function snippet({ name, url, width, height, count, across, duration, sty
 
 const escape = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-/** The page that goes in the zip next to the picture. It shows the effect, so it also proves the picture works. */
 export function guide(code, picture) {
   const shown = escape(code).replace(`"${picture}"`, `"<mark>${picture}</mark>"`).replace(NOTE, `<em>${NOTE}</em>`);
   return `<!DOCTYPE html>

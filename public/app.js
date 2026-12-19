@@ -11,27 +11,25 @@ const MIME = { gif: "image/gif", webp: "image/webp", mp4: "video/mp4", mov: "vid
 const touch = matchMedia("(pointer: coarse)").matches;
 
 let file = null;
-let source = null; // the open file, see open() in convert.js
+let source = null;
 let options = { speed: 2, loop: "forever", format: "gif", quality: 100, sound: false };
 let hover = { style: "zoom", rest: 1, rush: 3, back: false, reset: true, cover: 0 };
 let hasSound = false;
 let soundWorks = false;
-let made = null; // the finished file, until a setting changes
-let bytes = null; // in Hover mode, the picture's bytes, for the zip
-let job = null; // stops the conversion that's running
-let waiting; // timer for the automatic conversion
-let latest = 0; // the newest file; ones opened earlier are ignored
+let made = null;
+let bytes = null;
+let job = null;
+let waiting;
+let latest = 0;
 
 const press = (box, value) => { for (const b of $(box).querySelectorAll("button")) b.setAttribute("aria-pressed", b.value === value); };
 const size = (bytes) => (bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1000))} KB` : `${(bytes / 1e6).toFixed(1)} MB`);
 const hovering = () => page.contains("hovering");
 const isMovie = () => !hovering() && (options.format === "mp4" || options.format === "mov");
 
-// A GIF or WebP as wide as a video would be huge, and a hover picture has to hold every frame.
 const width = () => (hovering() ? Math.min(320, source.width) : source.url && !isMovie() ? Math.min(480, source.width) : source.width);
-const baked = () => hover.back && hover.style === "zoom"; // the picture also holds the way back
+const baked = () => hover.back && hover.style === "zoom";
 const settings = () => ({ ...options, width: width(), both: baked(), sound: options.sound && hasSound && soundWorks });
-/** What the player shows: in Hover mode, the normal speed until the picture is ready. */
 const playing = () => (hovering() ? { speed: hover.rest, loop: hover.back ? "bounce" : "forever", format: "webp" } : options);
 const HOVER = {
   zoom: () => (hover.rush < hover.rest ? "Slows down when you hover." : "Speeds up when you hover."),
@@ -78,7 +76,7 @@ function drawHover() {
   $("rushText").value = `${hover.rush}×`;
   $("restBox").hidden = hover.style === "wake";
   $("coverBox").hidden = hover.style === "zoom";
-  $("resetBox").hidden = hover.style === "freeze"; // it always starts over
+  $("resetBox").hidden = hover.style === "freeze";
   $("coverNote").textContent = hover.style === "wake" ? "The frame people see before they hover." : "The frame it stops on when people hover.";
   $("cover").max = frames.length - 1;
   $("cover").value = hover.cover = Math.min(hover.cover, frames.length - 1);
@@ -105,7 +103,6 @@ function code(url) {
   return snippet({ ...hover, ...out, name: file.name, url, count: frames.length, across, duration, alternate: hover.back && !baked() });
 }
 
-/** Puts what was made in the preview: the hover effect, with the same code people copy, or the file if a lower quality may be visible. */
 let shown = "";
 function show() {
   URL.revokeObjectURL(shown);
@@ -129,12 +126,11 @@ function show() {
 function changeHover(next) {
   const before = baked();
   hover = { ...hover, ...next };
-  if (baked() !== before) return change(); // needs another picture
+  if (baked() !== before) return change();
   const { frames } = draw();
   made ? show() : player.set(frames);
 }
 
-/** While a file is being made: the preview dims and breathes under a big percentage, and the button waits. */
 function busy(on) {
   page.toggle("making", on);
   $("save").disabled = on;
@@ -143,7 +139,6 @@ function busy(on) {
   $("save").textContent = touch ? "Save" : "Download";
 }
 
-/** A setting changed, so the finished file is out of date. */
 function change(next = {}) {
   options = { ...options, ...next };
   made = null;
@@ -154,7 +149,7 @@ function change(next = {}) {
   player.set(frames);
   clearTimeout(waiting);
   busy(work < 25e6);
-  if (work < 25e6) waiting = setTimeout(make, 500); // quick enough to do without asking
+  if (work < 25e6) waiting = setTimeout(make, 500);
 }
 
 async function make() {
@@ -183,9 +178,7 @@ async function make() {
   show();
 }
 
-// Phones get the share sheet, which can save to Photos. Computers download.
 const canShare = (f = made) => touch && !!navigator.canShare?.({ files: [f] });
-/** What Download gives in Hover mode: the picture, and a page that shows the effect and how to put it on a site. */
 function bundle() {
   const page = new TextEncoder().encode(guide(code(made.name), made.name));
   return new File([zip([{ name: made.name, data: bytes }, { name: "zoomies-how-to-use.html", data: page }])], "zoomies.zip", { type: "application/zip" });
@@ -206,11 +199,10 @@ function download(f) {
   setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
 }
 
-// The hint under a hover effect goes away once someone has tried it.
 $("try").textContent = touch ? "Tap the picture to see the effect" : "Hover over the picture to see the effect";
 for (const type of ["pointerover", "focusin"]) $("result").addEventListener(type, (e) => { if (e.target.closest("#result > div")) page.add("tried"); });
 
-if (matchMedia("(max-width: 560px)").matches) $("codeRow").open = false; // the code is long, so phones start with it folded
+if (matchMedia("(max-width: 560px)").matches) $("codeRow").open = false;
 $("copy").addEventListener("click", async (e) => {
   const button = e.currentTarget;
   try { await navigator.clipboard.writeText($("code").textContent); } catch { return getSelection().selectAllChildren($("code")); }
@@ -223,9 +215,8 @@ $("copy").addEventListener("click", async (e) => {
   setTimeout(copied, 1400, false);
 });
 
-// Plays the preview. Images are drawn from the same frames that go in the file. Videos play in a <video>.
 const player = {
-  element: null, frames: [], total: 0, began: 0, shown: -1, back: false, held: 0, over: false, // over: "Once" has played to the end
+  element: null, frames: [], total: 0, began: 0, shown: -1, back: false, held: 0, over: false,
   open() {
     this.element?.remove();
     this.over = this.back = false;
@@ -264,7 +255,7 @@ const player = {
   run() {
     const v = this.element;
     if (v.ended) v.currentTime = 0;
-    v.play().catch((e) => { if (e.name !== "AbortError") { page.add("paused"); this.label(); } }); // the browser wants a tap first
+    v.play().catch((e) => { if (e.name !== "AbortError") { page.add("paused"); this.label(); } });
   },
   stop() { page.add("paused"); this.held = performance.now() - this.began; this.element.pause?.(); this.label(); show(); },
   toggle() {
@@ -286,7 +277,6 @@ const player = {
       if (v.ended && this.loop === "bounce" && !this.back) this.turn();
       else if (v.ended && this.loop === "once") { this.stop(); this.over = true; }
       if (!this.back || v.seeking) return;
-      // Browsers can't play a video backward, so jump back step by step. The finished file is smoother than this.
       const time = this.from - ((now - this.began) / 1000) * this.speed;
       v.currentTime = Math.max(0, time);
       if (time <= 0) { this.back = false; this.run(); }
@@ -363,12 +353,10 @@ for (const [box, read] of [["speeds", (v) => ({ speed: Number(v) })], ["loop", (
   $(box).addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) change(read(b.value)); });
 }
 
-// Drop a file anywhere on the page.
 addEventListener("dragover", (e) => { e.preventDefault(); page.add("dragging"); });
 addEventListener("dragleave", (e) => { if (!e.relatedTarget) page.remove("dragging"); });
 addEventListener("drop", (e) => { e.preventDefault(); page.remove("dragging"); load(e.dataTransfer.files[0]); });
 
-// Shows only the chosen theme. With a mouse, hovering opens the other two (see style.css). On touch screens a tap opens them and a second tap picks one.
 $("pageTheme").addEventListener("click", (e) => {
   const button = e.target.closest("button");
   if (!button) return;
@@ -382,7 +370,6 @@ $("pageTheme").addEventListener("click", (e) => {
 press("pageTheme", theme);
 addEventListener("click", (e) => { if (!e.target.closest("#pageTheme")) $("pageTheme").classList.remove("open"); });
 
-// The headline cycles through the kinds of file Zoomies opens.
 if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
   const words = ["GIF", "WebP", "MP4", "MOV", "WebM"];
   let w = 0;

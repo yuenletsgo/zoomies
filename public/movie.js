@@ -1,6 +1,4 @@
-// Writes MP4 and MOV files: H.264 video and, if there is any, AAC sound. The browser encodes, this puts the pieces in a file.
-
-const TICKS = 90000; // per second
+const TICKS = 90000;
 const u16 = (n) => [(n >> 8) & 255, n & 255];
 const u32 = (n) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
 const text = (s) => [...s].map((c) => c.charCodeAt(0));
@@ -14,18 +12,14 @@ function box(type, ...parts) {
   return out;
 }
 
-// Encoders can stall without an error. Nothing should take this long, so give up instead of waiting forever.
 const PATIENCE = 20_000;
-/** Waits until the encoder has caught up, so frames don't pile up in memory. */
 export async function room(encoder) {
   for (const start = Date.now(); encoder.encodeQueueSize > 4; await new Promise((r) => setTimeout(r, 1))) if (Date.now() - start > PATIENCE) throw new Error("the encoder stalled");
 }
 export const finished = (encoder) => Promise.race([encoder.flush(), new Promise((_, fail) => setTimeout(fail, PATIENCE, new Error("the encoder stalled")))]);
 
-/** Video sizes have to be even. */
 export async function movieWriter({ width, height, mov, sound, quality, failed }) {
   const video = { samples: [], width, height }, pixels = width * height;
-  // Baseline (42e0) is the simplest kind of H.264. The better ones hang in the iPhone simulator, and may put frames out of order.
   const config = { codec: pixels > 2_200_000 ? "avc1.42e033" : "avc1.42e02a", width, height, framerate: 30, bitrate: Math.round(Math.max(500_000, pixels * 4) * quality), avc: { format: "avc" } };
   if (!(await globalThis.VideoEncoder?.isConfigSupported(config).catch(() => null))?.supported) throw new Error("no H.264 encoder for this size");
   const encoder = new VideoEncoder({
@@ -65,7 +59,6 @@ const copy = (c) => { const b = new Uint8Array(c.byteLength); c.copyTo(b); retur
 const AAC = { codec: "mp4a.40.2", sampleRate: 48000, numberOfChannels: 2, bitrate: 128000 };
 export const canEncodeSound = async () => !!(await globalThis.AudioEncoder?.isConfigSupported(AAC).catch(() => null))?.supported;
 
-/** sound: two Float32Arrays, left and right, at 48kHz. */
 async function encodeSound([left, right], failed) {
   const samples = [], encoder = new AudioEncoder({ output: (c) => samples.push({ data: copy(c), length: 1024, key: true }), error: failed });
   encoder.configure(AAC);
@@ -86,8 +79,6 @@ function build(video, audio, mov) {
   const tracks = [video, ...(audio ? [audio] : [])];
   const ftyp = mov ? box("ftyp", text("qt  "), u32(512), text("qt  ")) : box("ftyp", text("isom"), u32(512), text("isomiso2avc1mp41"));
   const size = tracks.reduce((n, t) => n + t.samples.reduce((m, s) => m + s.data.length, 0), 0);
-  // The index comes first so the file can start playing before it's all there. Its size doesn't depend on the positions in it.
-  // ponytail: all sound comes after all video, interleave them if these files get streamed over slow connections.
   const start = ftyp.length + index(tracks, 0, mov).length + 8;
   return [ftyp, index(tracks, start, mov), Uint8Array.of(...u32(size + 8), ...text("mdat")), ...tracks.flatMap((t) => t.samples.map((s) => s.data))];
 }
@@ -130,7 +121,7 @@ function runs(type, values) {
 }
 
 function picture({ width, height, setup }) {
-  const colr = box("colr", text("nclx"), u16(1), u16(1), u16(1), [0]); // BT.709, limited range. Safari says its video is full range, but it isn't.
+  const colr = box("colr", text("nclx"), u16(1), u16(1), u16(1), [0]);
   return box("avc1", zeros(6), u16(1), zeros(16), u16(width), u16(height), u32(72 << 16), u32(72 << 16), zeros(4), u16(1), zeros(32), u16(24), [255, 255], box("avcC", setup), colr);
 }
 
@@ -139,7 +130,6 @@ function speaker(mov) {
   const esds = box("esds", zeros(4), part(3, u16(1), [0], part(4, [0x40, 0x15, 0, 0, 0], u32(128000), u32(128000), part(5, [0x11, 0x90])), part(6, [2])));
   const channels = u16(2), depth = u16(16), rate = u32(48000 * 65536);
   if (!mov) return box("mp4a", zeros(6), u16(1), zeros(8), channels, depth, zeros(4), rate, esds);
-  // QuickTime files describe compressed sound in their own, longer way.
   return box("mp4a", zeros(6), u16(1), u16(1), zeros(6), channels, depth, u16(0xfffe), zeros(2), rate, u32(1024), u32(0), u32(0), u32(2),
     box("wave", box("frma", text("mp4a")), box("mp4a", zeros(4)), esds, zeros(8).with(3, 8)));
 }

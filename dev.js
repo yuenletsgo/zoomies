@@ -1,4 +1,3 @@
-// Local server: the files in public/.
 const server = Bun.serve({
   port: 5187,
   hostname: "localhost",

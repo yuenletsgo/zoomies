@@ -99,7 +99,6 @@ test("on hover, the two animations add up to the right speed", () => {
 test("wake up starts on the cover frame", () => {
   const options = { name: "cat.gif", url: "x.webp", width: 10, height: 20, count: 4, across: true, duration: 1000, style: "wake", rest: 1, rush: 2 };
   expect(snippet(options)).toContain("0.5s steps(4, jump-none) infinite paused");
-  // frame 3 of 4 (index 2) at 2×: the middle of it is 2.5 / 4 of a 0.5 s round in.
   expect(snippet({ ...options, cover: 2 })).toContain("0.5s steps(4, jump-none) infinite -0.313s paused");
 });
 

@@ -1,4 +1,3 @@
-// Reads and writes animated WebP files. The browser handles the pictures, this handles the file around them.
 import { finished, room } from "./movie.js";
 import { changed } from "./pixels.js";
 
@@ -26,7 +25,6 @@ function* chunks(b, at, end) {
   }
 }
 
-/** Same result as readGif. */
 export function readWebp(b) {
   const frames = [];
   let width = 0, height = 0;
@@ -44,7 +42,7 @@ export function readWebp(b) {
 }
 
 const toBlob = (canvas, quality = 1) => new Promise((done) => canvas.toBlob(done, "image/webp", 0.8 * quality));
-let native; // Safari can't turn a canvas into WebP (it gives a PNG instead)
+let native;
 const canWrite = () => (native ??= toBlob(Object.assign(document.createElement("canvas"), { width: 1, height: 1 })).then((b) => b?.type === "image/webp"));
 
 export async function webpWriter({ width, height, forever, alpha, exact, quality, failed }) {
@@ -62,7 +60,6 @@ export async function webpWriter({ width, height, forever, alpha, exact, quality
         frames.push({ ms, x: 0, y: 0, w: width, h: height, alpha: alpha ? chunk("ALPH", [1], packAlpha(data)) : null });
         return vp8.add(data);
       }
-      // A frame can only start at an even position.
       w += x & 1; x -= x & 1; h += y & 1; y -= y & 1;
       canvas.width = w;
       canvas.height = h;
@@ -79,14 +76,13 @@ export async function webpWriter({ width, height, forever, alpha, exact, quality
   };
 }
 
-/** For Safari: a WebP picture is one whole frame of VP8 video, and Safari does have a VP8 encoder. */
 function vp8Encoder(w, h, frames, quality, failed) {
   let done = 0, sent = 0;
   const encoder = new VideoEncoder({
     output(c) { const b = new Uint8Array(c.byteLength); c.copyTo(b); frames[done++].picture = [chunk("VP8 ", b)]; },
     error: failed,
   });
-  encoder.configure({ codec: "vp8", width: w, height: h, framerate: 25, bitrate: w * h * 25 * quality }); // 1 bit per pixel at full quality
+  encoder.configure({ codec: "vp8", width: w, height: h, framerate: 25, bitrate: w * h * 25 * quality });
   return {
     async add(data) {
       const frame = new VideoFrame(toYuv(data, w, h), { format: "I420", codedWidth: w, codedHeight: h, timestamp: sent++ * 40000 });
@@ -99,11 +95,9 @@ function vp8Encoder(w, h, frames, quality, failed) {
   };
 }
 
-/** Turns pixels into the format video encoders use, with the colors WebP expects (BT.601). Width and height are even. */
 function toYuv(d, w, h) {
   const size = w * h, row = w * 4, out = new Uint8Array(size * 1.5);
   for (let i = 0, p = 0; i < size; i++, p += 4) out[i] = 16.5 + (65.738 * d[p] + 129.057 * d[p + 1] + 25.064 * d[p + 2]) / 256;
-  // The two color channels are stored once for every 2 × 2 pixels, hence 1024.
   for (let y = 0, o = size; y < h; y += 2) for (let x = 0, p = y * row; x < w; x += 2, p += 8, o++) {
     const r = d[p] + d[p + 4] + d[p + row] + d[p + row + 4], g = d[p + 1] + d[p + 5] + d[p + row + 1] + d[p + row + 5], b = d[p + 2] + d[p + 6] + d[p + row + 2] + d[p + row + 6];
     out[o] = 128.5 + (-37.945 * r - 74.494 * g + 112.439 * b) / 1024;
@@ -112,24 +106,20 @@ function toYuv(d, w, h) {
   return out;
 }
 
-/**
- * The see-through part of a picture as a tiny WebP-lossless stream: every pixel is 0 or 255, stored as runs.
- * All codes are fixed. 4 bits: 0, 255 and the four shortest runs. 5 bits: the other twenty run lengths.
- */
 export function packAlpha(rgba) {
   const out = [];
   let buffer = 0, bits = 0;
   const put = (value, n) => { buffer |= value << bits; for (bits += n; bits >= 8; bits -= 8) { out.push(buffer & 255); buffer >>>= 8; } };
-  const code = (value, n) => { for (let i = n - 1; i >= 0; i--) put((value >> i) & 1, 1); }; // codes go in highest bit first
-  put(0, 3); // no transform, no color cache, one set of codes
-  put(0, 1); put(4, 4); // 8 code length codes follow, in the order 17 18 0 1 2 3 4 5
-  for (const n of [0, 2, 0, 0, 0, 0, 2, 1]) put(n, 3); // "5" is 0, "4" is 10, "18: many zeros" is 11
+  const code = (value, n) => { for (let i = n - 1; i >= 0; i--) put((value >> i) & 1, 1); };
+  put(0, 3);
+  put(0, 1); put(4, 4);
+  for (const n of [0, 2, 0, 0, 0, 0, 2, 1]) put(n, 3);
   put(0, 1);
-  code(2, 2); // 0
-  code(3, 2); put(138 - 11, 7); code(3, 2); put(116 - 11, 7); // 1 to 254 aren't used
-  for (let i = 0; i < 5; i++) code(2, 2); // 255 and runs 0 to 3
-  for (let i = 0; i < 20; i++) code(0, 1); // runs 4 to 23
-  for (const symbol of [0, 0, 0, 1]) { put(1, 1); put(0, 2); put(symbol, 1); } // red, blue, alpha: always 0. Distance: always the pixel before
+  code(2, 2);
+  code(3, 2); put(138 - 11, 7); code(3, 2); put(116 - 11, 7);
+  for (let i = 0; i < 5; i++) code(2, 2);
+  for (let i = 0; i < 20; i++) code(0, 1);
+  for (const symbol of [0, 0, 0, 1]) { put(1, 1); put(0, 2); put(symbol, 1); }
   const on = (i) => rgba[i * 4 + 3] > 127, total = rgba.length / 4;
   for (let i = 0; i < total; ) {
     const value = on(i);

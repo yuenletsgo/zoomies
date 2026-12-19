@@ -1,8 +1,3 @@
-/**
- * Finds what changed since the last frame, so the file only has to store that part.
- * Returns null if nothing did, or { box, same } where same[i] is 1 for pixels that can stay.
- * `before` is updated with the pixels that changed. Differences up to `slack` per channel count as the same.
- */
 export function changed(before, data, width, height, slack) {
   const same = new Uint8Array(width * height);
   if (!before) return { box: { x: 0, y: 0, w: width, h: height }, same };

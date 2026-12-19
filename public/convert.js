@@ -1,11 +1,10 @@
-// Opens a file and makes the new one. Nothing is uploaded: all of this runs in the browser.
 import { gifWriter, readGif } from "./gif.js";
 import { movSound } from "./mov-sound.js";
 import { movieWriter } from "./movie.js";
 import { length, plan, strip } from "./timeline.js";
 import { readWebp, webpWriter } from "./webp.js";
 
-export class Problem extends Error {} // has a message for the visitor
+export class Problem extends Error {}
 
 const once = (target, type) => new Promise((done, fail) => {
   const end = (e) => {
@@ -15,14 +14,12 @@ const once = (target, type) => new Promise((done, fail) => {
   for (const t of [type, "error"]) target.addEventListener(t, end);
 });
 
-// setTimeout waits a second in background tabs, messages don't.
 const breathe = () => new Promise((done) => {
   const { port1, port2 } = new MessageChannel();
   port1.onmessage = () => { port1.close(); done(); };
   port2.postMessage(0);
 });
 
-/** Returns { type, width, height, duration, alpha, draw(ctx, frame, w, h), close() } plus `frames` for images, or `url` and `sound` for videos. */
 export async function open(file, progress = () => {}) {
   const start = String.fromCharCode(...new Uint8Array(await file.slice(0, 12).arrayBuffer()));
   if (start.startsWith("GIF8")) return openImage("gif", readGif, file, progress);
@@ -30,9 +27,7 @@ export async function open(file, progress = () => {}) {
   return openVideo(file);
 }
 
-// Decoded frames stay in memory (4 bytes per pixel), so long, large images are kept smaller.
-// ponytail: a fixed limit for all frames together, decode on the fly if people need large originals.
-const ROOM = matchMedia("(pointer: coarse)").matches ? 60e6 : 150e6; // pixels
+const ROOM = matchMedia("(pointer: coarse)").matches ? 60e6 : 150e6;
 
 async function openImage(type, read, file, progress) {
   const { width: w, height: h, frames } = read(new Uint8Array(await file.arrayBuffer()));
@@ -75,7 +70,7 @@ async function openVideo(file) {
   try {
     video.load();
     await once(video, "loadeddata");
-    if (video.duration === Infinity) { // recordings made in a browser don't say how long they are until you jump to the end
+    if (video.duration === Infinity) {
       video.currentTime = 1e7;
       while (video.duration === Infinity) await once(video, "durationchange");
     }
@@ -87,7 +82,6 @@ async function openVideo(file) {
   return {
     type: /quicktime/.test(file.type) || /\.mov$/i.test(file.name) ? "mov" : "mp4",
     width: video.videoWidth, height: video.videoHeight, duration: video.duration * 1000, alpha: false, url,
-    // Rejects if there's no sound.
     sound: readSound(file),
     async draw(to, ms, outW, outH) {
       const ready = once(video, "seeked");
@@ -110,7 +104,6 @@ async function readSound(file) {
   }
 }
 
-/** The sound at the new speed (and so a higher or lower pitch), as left and right. Plays backward in the second half of a bounce. */
 async function respeed(buffer, speed, seconds, bounce) {
   const total = Math.round(seconds * 48000), forward = Math.min(total, Math.round((buffer.duration / speed) * 48000));
   const ctx = new OfflineAudioContext(2, forward, 48000), node = ctx.createBufferSource();
@@ -127,13 +120,11 @@ async function respeed(buffer, speed, seconds, bounce) {
   });
 }
 
-/** The size of the new file in pixels. All formats except GIF need even numbers (WebP only in Safari). */
 export function sizeFor(source, width, format) {
   const step = format === "gif" ? 1 : 2, fit = (n) => Math.max(step, Math.round(n / step) * step);
   return { width: fit(width), height: fit((width * source.height) / source.width) };
 }
 
-/** options: { speed, loop: "forever" | "once" | "bounce", format, width, quality: 10 to 100, sound }. Returns the new file as a Blob. */
 export async function convert(source, options, { progress, signal }) {
   const { speed, loop, format } = options, frames = plan(source, options), movie = format === "mp4" || format === "mov";
   const { width, height } = sizeFor(source, options.width, format);
@@ -146,7 +137,7 @@ export async function convert(source, options, { progress, signal }) {
   const writer = await (format === "gif" ? gifWriter : format === "webp" ? webpWriter : movieWriter)(setup);
   try {
     for (const [i, { frame, ms }] of frames.entries()) {
-      if (movie) { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, width, height); } // videos can't be see-through
+      if (movie) { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, width, height); }
       else ctx.clearRect(0, 0, width, height);
       await source.draw(ctx, frame, width, height);
       await writer.add(ctx, ms);
@@ -163,7 +154,6 @@ export async function convert(source, options, { progress, signal }) {
   }
 }
 
-/** Hover mode: every frame in one picture. A WebP, or in Safari (which can't make those from a canvas) a JPEG, or a PNG if it's see-through. */
 export async function makeStrip(source, { width: wide, quality, both }, { progress, signal }) {
   const { width, height } = sizeFor(source, wide, "gif"), { frames, across } = strip(source, width, height, both);
   const canvas = Object.assign(document.createElement("canvas"), { width: across ? width * frames.length : width, height: across ? height : height * frames.length });

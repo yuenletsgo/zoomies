@@ -1,7 +1,5 @@
-// Reads and writes GIF files.
 import { changed } from "./pixels.js";
 
-/** Returns { width, height, frames: [{ ms, x, y, w, h, dispose, blend, image() }] }. image() gives that frame's own picture. */
 export function readGif(b) {
   const u16 = (i) => b[i] | (b[i + 1] << 8);
   const table = (at, flags) => b.subarray(at, at + 3 * (2 << (flags & 7)));
@@ -42,12 +40,11 @@ export function readGif(b) {
         return createImageBitmap(out);
       };
       frames.push({ ms, x, y, w, h, dispose, blend: true, image });
-    } else break; // damaged: keep what was read so far
+    } else break;
   }
   return { width, height, frames };
 }
 
-/** LZW, the compression in GIF files. */
 export function unpack(parts, min, out) {
   const clear = 1 << min, prefix = new Uint16Array(4096), suffix = new Uint8Array(4096), stack = new Uint8Array(4097);
   for (let i = 0; i < clear; i++) suffix[i] = i;
@@ -77,7 +74,7 @@ export function unpack(parts, min, out) {
   return out;
 }
 
-const seen = new Int32Array(1 << 20); // every (code, next pixel) pair, marked with the round it was added in
+const seen = new Int32Array(1 << 20);
 let round = 0;
 export function pack(index, min) {
   const clear = 1 << min, out = new Uint8Array(index.length * 2 + 16);
@@ -111,7 +108,6 @@ export function pack(index, min) {
   return out.subarray(0, o);
 }
 
-/** Picks up to `max` colors for the pixels where use[i] is 1, and writes each one's number to index[i]. Returns the colors. */
 export function reduce(rgba, use, index, max, exact) {
   if (exact) {
     const known = new Map();
@@ -131,7 +127,6 @@ export function reduce(rgba, use, index, max, exact) {
     }
     if (i === use.length) return [...known.keys()].map((c) => [c >> 16, (c >> 8) & 255, c & 255]);
   }
-  // Too many colors. Group them by their first 5 bits, then keep splitting the most varied group where it varies most.
   const count = new Uint32Array(32768), sum = [0, 1, 2].map(() => new Float64Array(32768)), bins = [];
   const bin = (i) => ((rgba[i * 4] >> 3) << 10) | ((rgba[i * 4 + 1] >> 3) << 5) | (rgba[i * 4 + 2] >> 3);
   for (let i = 0; i < use.length; i++) {
@@ -173,7 +168,6 @@ export function reduce(rgba, use, index, max, exact) {
   return colors;
 }
 
-/** exact: the pixels come from a GIF, so equal means equal. Videos and WebP have noise. alpha: some pixels are see-through. quality: 0 to 1, lower uses fewer colors and skips small changes. */
 export function gifWriter({ width, height, forever, alpha, exact, quality }) {
   const u16 = (n) => [n & 255, n >> 8], frames = [];
   const most = Math.max(8, Math.round(255 * quality ** 1.5)), slack = (exact ? 0 : 5) + Math.round((1 - quality) * 24);
@@ -183,12 +177,11 @@ export function gifWriter({ width, height, forever, alpha, exact, quality }) {
       const { data } = ctx.getImageData(0, 0, width, height);
       let box = { x: 0, y: 0, w: width, h: height }, same = null;
       if (alpha) {
-        // See-through GIFs are written as whole frames: a GIF can't make a pixel see-through again any other way.
       } else {
         const found = changed(before, data, width, height, slack);
         if (!found) return void (frames.at(-1).ms += ms);
         ({ box, same } = found);
-        before ??= data; // `changed` keeps this one up to date
+        before ??= data;
       }
       const { x, y, w, h } = box, crop = new Uint8ClampedArray(w * h * 4), use = new Uint8Array(w * h), index = new Uint8Array(w * h);
       for (let row = 0; row < h; row++) {

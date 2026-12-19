@@ -1,12 +1,6 @@
-/**
- * Safari can't decode the sound of a MOV file, though that's what iPhones record. It can decode a plain AAC stream,
- * so this copies the AAC pieces out of the file and puts the stream's small header in front of each.
- * Takes and returns bytes. Returns null if there is no AAC sound.
- */
 export function movSound(b) {
   const view = new DataView(b.buffer, b.byteOffset, b.byteLength), u32 = (i) => view.getUint32(i);
   const type = (i) => String.fromCharCode(...b.subarray(i, i + 4));
-  /** The [start, end] of every box called `name` directly inside this one. */
   const inside = ([from, end], name) => {
     const found = [];
     while (from + 8 <= end) {
@@ -47,11 +41,9 @@ export function movSound(b) {
   return null;
 }
 
-/** Finds the AAC settings (kind, sample rate, channels) and turns them into two bytes of the stream's header. */
 function setup(b, from, end) {
   while (from < end && String.fromCharCode(...b.subarray(from, from + 4)) !== "esds") from++;
   from += 8;
-  // Each part is a tag, a length in 1 to 4 bytes, then its content: 3 holds 4, which holds 5, the settings.
   for (const [tag, skip] of [[3, 3], [4, 13], [5, 0]]) {
     if (from >= end || b[from++] !== tag) return null;
     while (b[from] & 128) from++;
