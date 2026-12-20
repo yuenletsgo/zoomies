@@ -2,6 +2,10 @@
 
 Change the speed of a GIF or a video, make it smaller, or give it a hover effect for your site.
 
+[⏩ Open Zoomies ⤴](https://zoomies.yuendev-s.workers.dev/?ref=github)
+
+![The Zoomies editor: the speed goes from 1x to 5x and the cat kneads faster](docs/cover.gif)
+
 ![The Zoomies editor: a cat kneading at 6x speed, with the settings on the right](docs/preview.png)
 
 - Opens GIF, animated WebP, MP4, MOV and WebM
