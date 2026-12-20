@@ -6,8 +6,6 @@ Change the speed of a GIF or a video, make it smaller, or give it a hover effect
 
 ![The Zoomies editor: the speed goes from 1x to 5x and the cat kneads faster](docs/cover.gif)
 
-![The Zoomies editor: a cat kneading at 6x speed, with the settings on the right](docs/preview.png)
-
 - Opens GIF, animated WebP, MP4, MOV and WebM
 - Any speed from 0.5× to 10×, with a live preview
 - Loops forever, plays once, or goes back and forth so there's no jump when it restarts
