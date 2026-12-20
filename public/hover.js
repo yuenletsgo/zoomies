@@ -55,11 +55,11 @@ export function guide(code, picture) {
   .g-demo { margin-top: 20px; padding: 28px 12px; display: grid; justify-items: center; border: 1px dashed var(--line); border-radius: 12px; }
   ol { margin: 0; padding-left: 22px; color: var(--muted); }
   li { margin-top: 10px; }
-  .g-box { position: relative; margin-top: 8px; }
-  pre { margin: 0; max-height: 300px; padding: 14px 110px 14px 14px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--soft); color: var(--text); font: 12px/1.55 ui-monospace, Menlo, monospace; letter-spacing: 0; }
+  .g-box { margin-top: 8px; display: grid; gap: 6px; }
+  pre { margin: 0; max-height: 300px; padding: 14px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--soft); color: var(--text); font: 12px/1.55 ui-monospace, Menlo, monospace; letter-spacing: 0; }
   mark { padding: 2px 0; border-radius: 3px; color: inherit; background: color-mix(in srgb, var(--accent) 25%, transparent); }
   em { color: var(--accent); font-style: normal; font-weight: 600; }
-  button { position: absolute; top: 8px; right: 8px; height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--page); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+  button { order: -1; justify-self: end; height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--page); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
   footer { margin-top: 36px; font-size: 13px; }
   footer a { color: inherit; }
 </style>

@@ -199,8 +199,8 @@ body:not(.hovering) .for-hover, .hovering .for-file { display: none; }
 .code-row pre { max-height: 250px; padding: 12px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--soft); font: 11.5px/1.55 var(--mono); letter-spacing: 0; }
 mark { padding: 2px 0; border-radius: 3px; color: inherit; background: repeating-linear-gradient(40deg, color-mix(in srgb, var(--accent) 30%, transparent) 0 1.5px, color-mix(in srgb, var(--accent) 10%, transparent) 1.5px 5px); }
 .code-row em { color: var(--accent-text); font-style: normal; font-weight: 600; }
-.code-box { position: relative; min-width: 0; }
-#copy { position: absolute; top: 7px; right: 7px; height: 30px; padding: 0 6px; display: flex; align-items: center; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); color: var(--muted); font-size: 12px; }
+.code-box { min-width: 0; display: grid; gap: 8px; }
+#copy { order: -1; justify-self: end; height: 30px; padding: 0 6px; display: flex; align-items: center; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); color: var(--muted); font-size: 12px; }
 #copy svg { width: 16px; height: 16px; }
 #copy span { max-width: 0; overflow: hidden; white-space: nowrap; transition: max-width .2s, margin .2s; }
 #copy:is(:focus-visible, .copied) span { max-width: 80px; margin: 0 6px 0 3px; }
