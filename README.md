@@ -58,10 +58,6 @@ people who turned on reduced motion, the picture stays still at first.
 | MP4, MOV | Yes | Yes, from version 16.4 | Should work on computers, not tested |
 | Sound | Yes | Yes, from version 26 | No |
 
-## CodePen demo
-
-`codepen/` holds the pieces of a live demo for CodePen: paste `pen.html`, `pen.css` and `pen.js` into the three panels. The picture, `ball.webp`, is a rolling ball with 24 frames, stacked top to bottom.
-
 ## Host your own
 
 <details>
