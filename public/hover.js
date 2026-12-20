@@ -34,7 +34,9 @@ export function snippet({ name, url, width, height, count, across, duration, sty
 const escape = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 export function guide(code, picture) {
-  const shown = escape(code).replace(`"${picture}"`, `"<mark>${picture}</mark>"`).replace(NOTE, `<em>${NOTE}</em>`);
+  const [html, rest] = code.split("\n<style>");
+  const style = escape(`<style>${rest}`).replace(`"${picture}"`, `"<mark>${picture}</mark>"`).replace(NOTE, `<em>${NOTE}</em>`);
+  const block = (id, text) => `<div class="g-box"><pre><code id="${id}">${text}</code></pre><button type="button" data-for="${id}">Copy code</button></div>`;
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -52,13 +54,14 @@ export function guide(code, picture) {
   b { color: var(--text); }
   .g-demo { margin-top: 20px; padding: 28px 12px; display: grid; justify-items: center; border: 1px dashed var(--line); border-radius: 12px; }
   ol { margin: 0; padding-left: 22px; color: var(--muted); }
-  li { margin-top: 4px; }
-  .g-box { position: relative; margin-top: 14px; }
-  pre { margin: 0; max-height: 300px; padding: 14px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--soft); color: var(--text); font: 12px/1.55 ui-monospace, Menlo, monospace; letter-spacing: 0; }
+  li { margin-top: 10px; }
+  .g-box { position: relative; margin-top: 8px; }
+  pre { margin: 0; max-height: 300px; padding: 14px 110px 14px 14px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--soft); color: var(--text); font: 12px/1.55 ui-monospace, Menlo, monospace; letter-spacing: 0; }
   mark { padding: 2px 0; border-radius: 3px; color: inherit; background: color-mix(in srgb, var(--accent) 25%, transparent); }
   em { color: var(--accent); font-style: normal; font-weight: 600; }
   button { position: absolute; top: 8px; right: 8px; height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--page); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
   footer { margin-top: 36px; font-size: 13px; }
+  footer a { color: inherit; }
 </style>
 </head>
 <body>
@@ -69,22 +72,18 @@ export function guide(code, picture) {
   <h2>Put it on your site</h2>
   <ol>
     <li>Upload <b>${picture}</b> to your site.</li>
-    <li>Paste this code where you want the picture.</li>
-    <li>Change the highlighted path to where you uploaded it.</li>
+    <li>Paste this where you want the picture.${block("g-html", escape(html))}</li>
+    <li>Paste this anywhere on the same page.${block("g-style", style)}</li>
+    <li>Change the highlighted path to where you uploaded the picture.</li>
   </ol>
-  <div class="g-box">
-    <pre><code id="g-code">${shown}</code></pre>
-    <button type="button" id="g-copy">Copy code</button>
-  </div>
-  <p>Using it twice on one page? In the second copy, change every <b>zoomies</b> in the code to another word.</p>
-  <footer>Made with Zoomies</footer>
+  <footer>Made with <a href="https://zoomies.yuendev-s.workers.dev/?ref=zip-howto">Zoomies</a></footer>
 </main>
 <script>
-  document.getElementById("g-copy").onclick = async (e) => {
-    const code = document.getElementById("g-code");
+  for (const button of document.querySelectorAll("button[data-for]")) button.onclick = async () => {
+    const code = document.getElementById(button.dataset.for);
     try { await navigator.clipboard.writeText(code.textContent); } catch { return getSelection().selectAllChildren(code); }
-    e.target.textContent = "Copied";
-    setTimeout(() => { e.target.textContent = "Copy code"; }, 1400);
+    button.textContent = "Copied";
+    setTimeout(() => { button.textContent = "Copy code"; }, 1400);
   };
 </script>
 </body>

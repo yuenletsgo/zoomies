@@ -126,4 +126,6 @@ test("the instructions page shows the effect once and the code once", () => {
   expect(page.split('<div class="zoomies"').length).toBe(2);
   expect(page).toContain('&lt;div class="zoomies"');
   expect(page).toContain("<mark>zoomies.webp</mark>");
+  expect(page).toContain("https://zoomies.yuendev-s.workers.dev/?ref=zip-howto");
+  expect(page).not.toContain("Using it twice");
 });
