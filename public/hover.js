@@ -59,7 +59,7 @@ export function guide(code, picture) {
   pre { margin: 0; max-height: 300px; padding: 14px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--soft); color: var(--text); font: 12px/1.55 ui-monospace, Menlo, monospace; letter-spacing: 0; }
   mark { padding: 2px 0; border-radius: 3px; color: inherit; background: color-mix(in srgb, var(--accent) 25%, transparent); }
   em { color: var(--accent); font-style: normal; font-weight: 600; }
-  button { order: -1; justify-self: end; height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--page); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+  button { justify-self: end; height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--soft); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
   footer { margin-top: 36px; font-size: 13px; }
   footer a { color: inherit; }
 </style>
@@ -67,14 +67,12 @@ export function guide(code, picture) {
 <body>
 <main>
   <h1>Your Zoomies picture</h1>
-  <p>Hover over it. On a phone, tap it.</p>
   <div class="g-demo">${code}</div>
   <h2>Put it on your site</h2>
   <ol>
     <li>Upload <b>${picture}</b> to your site.</li>
     <li>Paste this where you want the picture.${block("g-html", escape(html))}</li>
     <li>Paste this anywhere on the same page.${block("g-style", style)}</li>
-    <li>Change the highlighted path to where you uploaded the picture.</li>
   </ol>
   <footer>Made with <a href="https://zoomies.yuendev-s.workers.dev/?ref=zip-howto">Zoomies</a></footer>
 </main>
@@ -82,7 +80,7 @@ export function guide(code, picture) {
   for (const button of document.querySelectorAll("button[data-for]")) button.onclick = async () => {
     const code = document.getElementById(button.dataset.for);
     try { await navigator.clipboard.writeText(code.textContent); } catch { return getSelection().selectAllChildren(code); }
-    button.textContent = "Copied";
+    button.textContent = "Copied!";
     setTimeout(() => { button.textContent = "Copy code"; }, 1400);
   };
 </script>

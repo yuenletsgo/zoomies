@@ -120,7 +120,7 @@ function show() {
   if (!movie) return;
   view.loop = options.loop !== "once";
   view.muted = !settings().sound;
-  view.play().catch(() => {});
+  view.play().catch(() => { });
 }
 
 function changeHover(next) {
@@ -317,7 +317,7 @@ async function load(next) {
   player.open();
   change();
   scrollTo(0, 0);
-  source.sound?.then(() => { if (source === opened) { hasSound = true; draw(); } }, () => {});
+  source.sound?.then(() => { if (source === opened) { hasSound = true; draw(); } }, () => { });
 }
 canEncodeSound().then((yes) => { soundWorks = yes; });
 
@@ -364,7 +364,7 @@ $("pageTheme").addEventListener("click", (e) => {
   if (!matchMedia("(hover: hover)").matches && !group.classList.contains("open")) return group.classList.add("open");
   group.classList.remove("open");
   setTheme(button.value);
-  try { localStorage.theme = button.value } catch {}
+  try { localStorage.theme = button.value } catch { }
   press("pageTheme", button.value);
 });
 press("pageTheme", theme);
@@ -389,11 +389,11 @@ const today = new Date();
 page.toggle("xmas", today.getMonth() === 11 || (today.getMonth() === 0 && today.getDate() === 1));
 
 let seen;
-try { seen = localStorage.cookies; } catch {}
+try { seen = localStorage.cookies; } catch { }
 $("cookies").hidden = !!seen;
 $("cookiesOk").addEventListener("click", () => {
   $("cookies").hidden = true;
-  try { localStorage.cookies = "ok"; } catch {}
+  try { localStorage.cookies = "ok"; } catch { }
 });
 const cookieCat = document.querySelector(".cat");
 cookieCat.addEventListener("click", (e) => {
@@ -405,8 +405,8 @@ addEventListener("click", (e) => { if (!cookieCat.contains(e.target)) cookieCat.
 
 const kitty = $("kitty");
 const LINES = {
-  slow: ["Hover me!", "Hover me, hover me!", "Hover me. Hover over me. Hellooo?", "Hover over me already!", "Psst. Over here.", "I sat on your GIF.", "Pet me. Or don't. I'll wait."],
-  fast: ["ZOOMIES!", "Faster!!", "Wheee!", "Hehehe", "Did I do that?"],
+  slow: ["Hover me!", "Hover me, Psssssst", "Hover me. Hover over me. Hellooo?", "Hover over me already!", "Psst. Over here.", "I sat on your GIF."],
+  fast: ["Faster!!", "Wheee!", "Hehehe", "Did I do that?", "Let's GOOOOO"],
 };
 let excited = false, turn = 0, quiet;
 const kneading = () => kitty.firstElementChild.getAnimations().find((a) => a.animationName === "knead");
