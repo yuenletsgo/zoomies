@@ -386,7 +386,7 @@ $("streaks").innerHTML = Array.from({ length: 16 }, (_, i) => {
 }).join("");
 
 const today = new Date();
-page.toggle("xmas", today.getMonth() === 11 || (today.getMonth() === 0 && today.getDate() === 1));
+page.toggle("xmas", today.getMonth() === 11 && today.getDate() < 26);
 
 let seen;
 try { seen = localStorage.cookies; } catch { }
@@ -402,6 +402,7 @@ cookieCat.addEventListener("click", (e) => {
   cookieCat.classList.add("hi");
 });
 addEventListener("click", (e) => { if (!cookieCat.contains(e.target)) cookieCat.classList.remove("hi"); });
+cookieCat.addEventListener("transitionrun", () => kneading(cookieCat)?.updatePlaybackRate(cookieCat.matches(":hover, :focus-visible, .hi") ? 4 : 1));
 
 const kitty = $("kitty");
 const LINES = {
@@ -409,7 +410,7 @@ const LINES = {
   fast: ["Faster!!", "Wheee!", "Hehehe", "Did I do that?", "Let's GOOOOO"],
 };
 let excited = false, turn = 0, quiet;
-const kneading = () => kitty.firstElementChild.getAnimations().find((a) => a.animationName === "knead");
+const kneading = (cat) => cat.firstElementChild.getAnimations().find((a) => a.animationName === "knead");
 function excite(on) {
   excited = on;
   kitty.classList.toggle("hi", on);
@@ -417,7 +418,7 @@ function excite(on) {
 }
 function speak() {
   clearTimeout(quiet);
-  kneading()?.updatePlaybackRate(excited ? 4 : 0.6);
+  kneading(kitty)?.updatePlaybackRate(excited ? 4 : 0.6);
   const lines = LINES[excited ? "fast" : "slow"];
   const bubble = $("say"), phone = matchMedia("(max-width: 560px)").matches, pick = (a) => a[Math.floor(Math.random() * a.length)];
   bubble.textContent = lines[turn++ % lines.length];
