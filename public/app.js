@@ -387,6 +387,7 @@ $("streaks").innerHTML = Array.from({ length: 16 }, (_, i) => {
 
 const today = new Date();
 page.toggle("xmas", today.getMonth() === 11 && today.getDate() < 26);
+page.toggle("newyear", today < new Date(2027, 0, 8));
 
 let seen;
 try { seen = localStorage.cookies; } catch { }
